@@ -3,13 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Waki Waki Simulator</title>
+  <title>Waki Waki Simulator v2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <header class="top-header">
+    <div class="header-brand">
+      <span class="brand-dot"></span>
+      <span class="brand-name">Waki Waki <small>v2</small></span>
+    </div>
+
+    <div class="header-controls">
+      <label class="header-field">
+        <span>Monitor Window</span>
+        <select id="select-monitor-window">
+          <option value="10">10 min</option>
+          <option value="15">15 min</option>
+          <option value="20">20 min</option>
+          <option value="25">25 min</option>
+          <option value="30" selected>30 min</option>
+          <option value="35">35 min</option>
+        </select>
+      </label>
+
+      <label class="header-field">
+        <span>Snooze Length</span>
+        <select id="select-snooze-length">
+          <option value="5" selected>5 min</option>
+          <option value="10">10 min</option>
+        </select>
+      </label>
+
+      <div class="header-divider"></div>
+
+      <div class="sensor-controls">
+        <button id="btn-connect-arduino" class="header-btn" type="button">Connect Arduino (A0)</button>
+        <div class="sensor-readout" title="Live analogRead(A0) value">
+          <span class="readout-label">A0:</span>
+          <span id="sensor-value" class="readout-val">--</span>
+        </div>
+        <label class="header-field threshold-field" title="Force threshold for 'In Bed'">
+          <span>Thresh: <strong id="threshold-display">250</strong></span>
+          <input id="input-threshold" type="range" min="50" max="950" step="10" value="250" />
+        </label>
+      </div>
+    </div>
+  </header>
+
   <main class="simulator-layout">
 
     <!-- LEFT COLUMN: INSTRUCTIONS & CONTROLS -->
@@ -24,10 +67,11 @@
       </div>
 
       <div class="controls-block">
-        <h2 class="section-label">CONTROLS</h2>
+        <h2 class="section-label">CONTROLS <span id="mode-badge" class="mode-badge">SIM MODE</span></h2>
         <div class="controls-stack">
           <button id="btn-out-of-bed" class="control-btn" type="button">get out of bed</button>
           <button id="btn-turn-off" class="control-btn" type="button">turn off alarm</button>
+          <button id="btn-snooze" class="control-btn" type="button">snooze (5m)</button>
           <button id="btn-back-in-bed" class="control-btn" type="button">get back into bed</button>
           <button id="btn-get-ready" class="control-btn" type="button">get ready for the day</button>
         </div>
