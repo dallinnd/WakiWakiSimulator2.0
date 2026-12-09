@@ -1,24 +1,38 @@
 /* ==========================================================================
-   CONSTANTS & CONFIGURATION
+   CONSTANTS & DYNAMIC CONFIG
    ========================================================================== */
 
 const START_TIME_SECONDS = 6 * 3600 + 59 * 60 + 55;
 const ALARM_TIME_SECONDS = 7 * 3600;
-const MONITOR_END_SECONDS = 7 * 3600 + 30 * 60;
-const SUCCESS_TARGET_SECONDS = 7 * 3600 + 35 * 60;
 
 const FAST_SPEED_DELAY_REAL_SEC = 30;
 const FAST_SPEED_MULTIPLIER = 10;
 const GRACE_PERIOD_SECONDS = 5;
-const LECTURE_WARNING_SECONDS = 10;
+const LECTURE_WARNING_SECONDS = 30;
 const TICK_INTERVAL_MS = 100;
+const SENSOR_HYSTERESIS = 30;
+
+const config = {
+  monitorMinutes: 30,
+  snoozeMinutes: 5,
+  sensorThreshold: 250
+};
 
 /* ==========================================================================
    DOM REFERENCES
    ========================================================================== */
 
+const selectMonitorWindow = document.getElementById("select-monitor-window");
+const selectSnoozeLength = document.getElementById("select-snooze-length");
+const btnConnectArduino = document.getElementById("btn-connect-arduino");
+const sensorValueEl = document.getElementById("sensor-value");
+const inputThreshold = document.getElementById("input-threshold");
+const thresholdDisplay = document.getElementById("threshold-display");
+const modeBadge = document.getElementById("mode-badge");
+
 const btnOutOfBed = document.getElementById("btn-out-of-bed");
 const btnTurnOff = document.getElementById("btn-turn-off");
+const btnSnooze = document.getElementById("btn-snooze");
 const btnBackInBed = document.getElementById("btn-back-in-bed");
 const btnGetReady = document.getElementById("btn-get-ready");
 const btnReset = document.getElementById("btn-reset");
@@ -32,7 +46,7 @@ const speedIndicator = document.getElementById("speed-indicator");
 const statusBanner = document.getElementById("status-banner");
 
 /* ==========================================================================
-   SIMULATOR STATE
+   SIMULATOR & HARDWARE STATE
    ========================================================================== */
 
 const state = {
@@ -41,15 +55,20 @@ const state = {
   inBed: true,
   alarmTriggeredOnce: false,
   alarmRinging: false,
+  snoozeUntilSeconds: null,
   graceRemaining: null,
   lectureWarningRemaining: null,
   missedLecture: false,
   isPaused: false,
   isZoomingSuccess: false,
-  dayCompleted: false
+  dayCompleted: false,
+  sensorConnected: false,
+  lastSensorRaw: null
 };
 
-let tickTimer = null;
+let serialPort = null;
+let serialReader = null;
+let keepReadingSerial = false;
 
 /* ==========================================================================
    WEB AUDIO ALARM ENGINE
@@ -110,17 +129,15 @@ function stopAlarmAudio() {
 }
 
 /* ==========================================================================
-   CLOCK FORMATTING & SPEED LOGIC
+   TIME & WINDOW HELPERS
    ========================================================================== */
 
-function getCurrentSpeedMultiplier() {
-  if (state.isPaused) return 0;
-  if (state.isZoomingSuccess) return 240;
-  if (state.lectureWarningRemaining !== null || state.graceRemaining !== null) return 1;
-  if (state.realElapsedSinceReset >= FAST_SPEED_DELAY_REAL_SEC) {
-    return FAST_SPEED_MULTIPLIER;
-  }
-  return 1;
+function getMonitorEndSeconds() {
+  return ALARM_TIME_SECONDS + config.monitorMinutes * 60;
+}
+
+function getSuccessTargetSeconds() {
+  return getMonitorEndSeconds() + 2 * 60;
 }
 
 function formatClock(totalSeconds) {
@@ -132,17 +149,29 @@ function formatClock(totalSeconds) {
 
   return {
     hm: `${hours12}:${String(minutes).padStart(2, "0")}:`,
-    sec: String(seconds).padStart(2, "0")
+    sec: String(seconds).padStart(2, "0"),
+    short: `${hours12}:${String(minutes).padStart(2, "0")} AM`
   };
 }
 
-/* ==========================================================================
-   ALARM & COUNTDOWN HELPERS
-   ========================================================================== */
+function getCurrentSpeedMultiplier() {
+  if (state.isPaused) return 0;
+  if (state.isZoomingSuccess) return 240;
+  if (state.lectureWarningRemaining !== null || state.graceRemaining !== null) return 1;
+  if (state.realElapsedSinceReset >= FAST_SPEED_DELAY_REAL_SEC) {
+    return FAST_SPEED_MULTIPLIER;
+  }
+  return 1;
+}
+
+function isWithinMonitoringWindow() {
+  return state.simSeconds >= ALARM_TIME_SECONDS && state.simSeconds < getMonitorEndSeconds();
+}
 
 function triggerAlarm() {
   state.alarmTriggeredOnce = true;
   state.alarmRinging = true;
+  state.snoozeUntilSeconds = null;
   startAlarmAudio();
 }
 
@@ -151,8 +180,106 @@ function silenceAlarm() {
   stopAlarmAudio();
 }
 
-function isWithinMonitoringWindow() {
-  return state.simSeconds >= ALARM_TIME_SECONDS && state.simSeconds < MONITOR_END_SECONDS;
+/* ==========================================================================
+   WEB SERIAL API (ARDUINO NANO A0)
+   ========================================================================== */
+
+async function connectArduino() {
+  if (!("serial" in navigator)) {
+    alert("Web Serial API is not supported in this browser. Please use Chrome or Edge.");
+    return;
+  }
+
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 9600 });
+
+    state.sensorConnected = true;
+    keepReadingSerial = true;
+    btnConnectArduino.textContent = "Disconnect Arduino";
+    btnConnectArduino.classList.add("connected");
+    modeBadge.textContent = "LIVE SENSOR";
+    modeBadge.classList.add("live");
+
+    readSerialLoop();
+    updateUI();
+  } catch (err) {
+    console.warn("Serial connection cancelled or failed:", err);
+  }
+}
+
+async function disconnectArduino() {
+  keepReadingSerial = false;
+  try {
+    if (serialReader) {
+      await serialReader.cancel();
+      serialReader = null;
+    }
+    if (serialPort) {
+      await serialPort.close();
+      serialPort = null;
+    }
+  } catch (err) {
+    console.warn("Error closing serial port:", err);
+  }
+
+  state.sensorConnected = false;
+  state.lastSensorRaw = null;
+  sensorValueEl.textContent = "--";
+  btnConnectArduino.textContent = "Connect Arduino (A0)";
+  btnConnectArduino.classList.remove("connected");
+  modeBadge.textContent = "SIM MODE";
+  modeBadge.classList.remove("live");
+  updateUI();
+}
+
+async function readSerialLoop() {
+  const decoder = new TextDecoderStream();
+  const inputDone = serialPort.readable.pipeTo(decoder.writable);
+  const inputStream = decoder.readable;
+  serialReader = inputStream.getReader();
+
+  let buffer = "";
+
+  try {
+    while (keepReadingSerial) {
+      const { value, done } = await serialReader.read();
+      if (done) break;
+      if (value) {
+        buffer += value;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          const parsed = parseInt(line.trim(), 10);
+          if (!Number.isNaN(parsed)) {
+            processSensorReading(parsed);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Serial read error:", err);
+  } finally {
+    if (serialReader) {
+      serialReader.releaseLock();
+      serialReader = null;
+    }
+    await inputDone.catch(() => {});
+  }
+}
+
+function processSensorReading(raw) {
+  state.lastSensorRaw = raw;
+  sensorValueEl.textContent = raw;
+
+  if (state.dayCompleted || state.isZoomingSuccess) return;
+
+  if (!state.inBed && raw >= config.sensorThreshold) {
+    handleGetBackIntoBed(true);
+  } else if (state.inBed && raw < Math.max(0, config.sensorThreshold - SENSOR_HYSTERESIS)) {
+    handleGetOutOfBed(true);
+  }
 }
 
 /* ==========================================================================
@@ -160,15 +287,17 @@ function isWithinMonitoringWindow() {
    ========================================================================== */
 
 function updateBanner() {
+  const monitorEndStr = formatClock(getMonitorEndSeconds()).short;
+
   if (state.dayCompleted) {
     statusBanner.className = "status-banner success";
-    statusBanner.textContent = "Success! You stayed out of bed past 7:30 AM and got ready for the day.";
+    statusBanner.textContent = `Success! You stayed out of bed past ${monitorEndStr} and got ready for the day.`;
     return;
   }
 
   if (state.isZoomingSuccess) {
     statusBanner.className = "status-banner success";
-    statusBanner.textContent = "Heading out the door... fast-forwarding past 7:30 AM!";
+    statusBanner.textContent = `Heading out the door... fast-forwarding past ${monitorEndStr}!`;
     return;
   }
 
@@ -185,6 +314,13 @@ function updateBanner() {
     return;
   }
 
+  if (state.snoozeUntilSeconds !== null) {
+    const snoozeTarget = formatClock(state.snoozeUntilSeconds).short;
+    statusBanner.className = "status-banner info";
+    statusBanner.textContent = `Snoozed for ${config.snoozeMinutes} min — alarm will ring again at ${snoozeTarget}.`;
+    return;
+  }
+
   if (state.graceRemaining !== null) {
     const secs = Math.ceil(state.graceRemaining);
     statusBanner.className = "status-banner info";
@@ -195,14 +331,14 @@ function updateBanner() {
   if (state.alarmRinging) {
     statusBanner.className = "status-banner info";
     statusBanner.textContent = state.inBed
-      ? "7:00 AM Alarm ringing! Get out of bed or turn off the alarm."
+      ? "7:00 AM Alarm ringing! Get out of bed, snooze, or turn off the alarm."
       : "You're out of bed — now turn off the alarm!";
     return;
   }
 
   if (state.alarmTriggeredOnce && !state.inBed && isWithinMonitoringWindow()) {
     statusBanner.className = "status-banner info";
-    statusBanner.textContent = "Alarm off! Stay out of bed until 7:30 AM (or get ready for the day).";
+    statusBanner.textContent = `Alarm off! Stay out of bed until ${monitorEndStr} (or get ready for the day).`;
     return;
   }
 
@@ -235,14 +371,18 @@ function updateUI() {
   }
 
   const locked = state.isZoomingSuccess || state.dayCompleted;
-  btnOutOfBed.disabled = locked || !state.inBed;
-  btnBackInBed.disabled = locked || state.inBed;
+  btnOutOfBed.disabled = locked || state.sensorConnected || !state.inBed;
+  btnBackInBed.disabled = locked || state.sensorConnected || state.inBed;
   btnTurnOff.disabled = locked || !state.alarmRinging;
+  btnSnooze.disabled = locked || !state.alarmRinging;
   btnGetReady.disabled = locked || state.inBed;
+
+  btnSnooze.textContent = `snooze (${config.snoozeMinutes}m)`;
+  btnSnooze.classList.toggle("snooze-active", state.snoozeUntilSeconds !== null);
 
   btnOutOfBed.classList.toggle(
     "highlighted",
-    !locked && state.inBed && (state.alarmRinging || state.graceRemaining !== null || state.lectureWarningRemaining !== null)
+    !locked && !state.sensorConnected && state.inBed && (state.alarmRinging || state.graceRemaining !== null || state.lectureWarningRemaining !== null)
   );
   btnTurnOff.classList.toggle("highlighted", !locked && !state.inBed && state.alarmRinging);
   btnGetReady.classList.toggle(
@@ -267,8 +407,8 @@ function tick() {
 
   if (state.isZoomingSuccess) {
     state.simSeconds += dtReal * getCurrentSpeedMultiplier();
-    if (state.simSeconds >= SUCCESS_TARGET_SECONDS) {
-      state.simSeconds = SUCCESS_TARGET_SECONDS;
+    if (state.simSeconds >= getSuccessTargetSeconds()) {
+      state.simSeconds = getSuccessTargetSeconds();
       state.isZoomingSuccess = false;
       state.dayCompleted = true;
     }
@@ -283,6 +423,10 @@ function tick() {
   state.simSeconds += dtReal * speed;
 
   if (!state.alarmTriggeredOnce && state.simSeconds >= ALARM_TIME_SECONDS) {
+    triggerAlarm();
+  }
+
+  if (state.snoozeUntilSeconds !== null && state.simSeconds >= state.snoozeUntilSeconds) {
     triggerAlarm();
   }
 
@@ -308,11 +452,11 @@ function tick() {
 }
 
 /* ==========================================================================
-   USER ACTIONS
+   USER & SENSOR ACTIONS
    ========================================================================== */
 
-function handleGetOutOfBed() {
-  ensureAudioContext();
+function handleGetOutOfBed(fromSensor = false) {
+  if (!fromSensor) ensureAudioContext();
   if (!state.inBed || state.dayCompleted || state.isZoomingSuccess) return;
 
   state.inBed = false;
@@ -325,6 +469,7 @@ function handleTurnOffAlarm() {
   if (!state.alarmRinging || state.dayCompleted || state.isZoomingSuccess) return;
 
   silenceAlarm();
+  state.snoozeUntilSeconds = null;
 
   if (state.inBed) {
     state.graceRemaining = GRACE_PERIOD_SECONDS;
@@ -335,13 +480,24 @@ function handleTurnOffAlarm() {
   updateUI();
 }
 
-function handleGetBackIntoBed() {
+function handleSnooze() {
   ensureAudioContext();
+  if (!state.alarmRinging || state.dayCompleted || state.isZoomingSuccess) return;
+
+  silenceAlarm();
+  state.graceRemaining = null;
+  state.lectureWarningRemaining = null;
+  state.snoozeUntilSeconds = state.simSeconds + config.snoozeMinutes * 60;
+  updateUI();
+}
+
+function handleGetBackIntoBed(fromSensor = false) {
+  if (!fromSensor) ensureAudioContext();
   if (state.inBed || state.dayCompleted || state.isZoomingSuccess) return;
 
   state.inBed = true;
 
-  if (isWithinMonitoringWindow()) {
+  if (isWithinMonitoringWindow() && state.snoozeUntilSeconds === null) {
     state.graceRemaining = null;
     state.missedLecture = false;
     state.lectureWarningRemaining = LECTURE_WARNING_SECONDS;
@@ -356,6 +512,7 @@ function handleGetReadyForDay() {
   if (state.inBed || state.dayCompleted || state.isZoomingSuccess) return;
 
   silenceAlarm();
+  state.snoozeUntilSeconds = null;
   state.graceRemaining = null;
   state.lectureWarningRemaining = null;
   state.missedLecture = false;
@@ -382,9 +539,12 @@ function handleReset() {
 
   state.simSeconds = START_TIME_SECONDS;
   state.realElapsedSinceReset = 0;
-  state.inBed = true;
+  state.inBed = state.sensorConnected && state.lastSensorRaw !== null
+    ? state.lastSensorRaw >= config.sensorThreshold
+    : true;
   state.alarmTriggeredOnce = false;
   state.alarmRinging = false;
+  state.snoozeUntilSeconds = null;
   state.graceRemaining = null;
   state.lectureWarningRemaining = null;
   state.missedLecture = false;
@@ -399,9 +559,34 @@ function handleReset() {
    EVENT LISTENERS & INITIALIZATION
    ========================================================================== */
 
-btnOutOfBed.addEventListener("click", handleGetOutOfBed);
+selectMonitorWindow.addEventListener("change", (e) => {
+  config.monitorMinutes = parseInt(e.target.value, 10);
+  updateUI();
+});
+
+selectSnoozeLength.addEventListener("change", (e) => {
+  config.snoozeMinutes = parseInt(e.target.value, 10);
+  updateUI();
+});
+
+inputThreshold.addEventListener("input", (e) => {
+  config.sensorThreshold = parseInt(e.target.value, 10);
+  thresholdDisplay.textContent = config.sensorThreshold;
+});
+
+btnConnectArduino.addEventListener("click", () => {
+  ensureAudioContext();
+  if (state.sensorConnected) {
+    disconnectArduino();
+  } else {
+    connectArduino();
+  }
+});
+
+btnOutOfBed.addEventListener("click", () => handleGetOutOfBed(false));
 btnTurnOff.addEventListener("click", handleTurnOffAlarm);
-btnBackInBed.addEventListener("click", handleGetBackIntoBed);
+btnSnooze.addEventListener("click", handleSnooze);
+btnBackInBed.addEventListener("click", () => handleGetBackIntoBed(false));
 btnGetReady.addEventListener("click", handleGetReadyForDay);
 btnPause.addEventListener("click", handleTogglePause);
 btnReset.addEventListener("click", handleReset);
@@ -409,4 +594,4 @@ btnReset.addEventListener("click", handleReset);
 document.addEventListener("pointerdown", ensureAudioContext, { once: true });
 
 updateUI();
-tickTimer = setInterval(tick, TICK_INTERVAL_MS);
+setInterval(tick, TICK_INTERVAL_MS);
