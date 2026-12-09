@@ -1,0 +1,751 @@
+/* ==========================================================================
+   BASE VARIABLES & RESET
+   ========================================================================== */
+
+:root {
+  --bg-deep: #0b1312;
+  --bg-mid: #132220;
+  --bg-glow-mint: rgba(110, 247, 185, 0.12);
+  --bg-glow-lavender: rgba(171, 168, 230, 0.12);
+
+  --glass-bg: rgba(255, 255, 255, 0.055);
+  --glass-bg-hover: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 20px 45px rgba(0, 0, 0, 0.42);
+
+  --forest-dark: #10261e;
+  --forest-deep: #0a1914;
+  --forest-card: rgba(67, 124, 96, 0.34);
+  --mint: #6ef7b9;
+  --mint-hover: #8cffcb;
+  --mint-glow: rgba(110, 247, 185, 0.32);
+  --lavender-title: #bfbaf5;
+
+  --text-primary: #eef6f3;
+  --text-secondary: #a5bab3;
+  --text-dark: #0b1f18;
+
+  --warning-bg: rgba(255, 86, 114, 0.14);
+  --warning-border: rgba(255, 107, 129, 0.65);
+  --warning-text: #ffd6dc;
+  --success-bg: rgba(110, 247, 185, 0.14);
+  --success-border: rgba(110, 247, 185, 0.6);
+  --success-text: #d8ffec;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Nunito", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 18% 20%, var(--bg-glow-mint), transparent 42%),
+    radial-gradient(circle at 82% 78%, var(--bg-glow-lavender), transparent 46%),
+    linear-gradient(145deg, var(--bg-deep) 0%, var(--bg-mid) 100%);
+  color: var(--text-primary);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-x: hidden;
+  padding: 32px 24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   MAIN LAYOUT
+   ========================================================================== */
+
+.simulator-layout {
+  width: 100%;
+  max-width: 1260px;
+  display: grid;
+  grid-template-columns: 330px 360px 1fr;
+  gap: 44px;
+  align-items: center;
+}
+
+/* ==========================================================================
+   LEFT PANEL: INSTRUCTIONS & CONTROLS
+   ========================================================================== */
+
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.instructions-block,
+.controls-block {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  padding: 22px 24px;
+  box-shadow: var(--glass-shadow);
+}
+
+.section-label {
+  color: var(--mint);
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.instruction-list {
+  list-style-position: inside;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.instruction-list li::marker {
+  color: var(--mint);
+  font-weight: 900;
+}
+
+.controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.control-btn {
+  width: 100%;
+  padding: 14px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.14s ease,
+    box-shadow 0.2s ease,
+    opacity 0.2s ease;
+  text-align: center;
+}
+
+.control-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.28);
+  transform: translateY(-2px);
+}
+
+.control-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.control-btn.highlighted {
+  background: linear-gradient(135deg, var(--mint) 0%, #4de3a2 100%);
+  border-color: transparent;
+  color: var(--text-dark);
+  box-shadow: 0 8px 24px var(--mint-glow);
+}
+
+.control-btn.highlighted:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--mint-hover) 0%, var(--mint) 100%);
+  box-shadow: 0 10px 28px rgba(110, 247, 185, 0.45);
+}
+
+.control-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   STATUS & WARNING BANNER
+   ========================================================================== */
+
+.status-banner {
+  padding: 15px 18px;
+  border-radius: 18px;
+  font-size: 0.94rem;
+  font-weight: 700;
+  line-height: 1.45;
+  border: 1px solid transparent;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.2s ease;
+}
+
+.status-banner.hidden {
+  display: none;
+}
+
+.status-banner.info {
+  background: rgba(110, 247, 185, 0.1);
+  border-color: rgba(110, 247, 185, 0.38);
+  color: var(--text-primary);
+}
+
+.status-banner.warning {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+  animation: pulse-warning 1s infinite alternate;
+}
+
+.status-banner.success {
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+@keyframes pulse-warning {
+  from {
+    box-shadow: 0 0 0 0 rgba(255, 107, 129, 0.25);
+  }
+  to {
+    box-shadow: 0 0 22px 2px rgba(255, 107, 129, 0.5);
+  }
+}
+
+/* ==========================================================================
+   CENTER PANEL: PHONE APP MOCKUP
+   ========================================================================== */
+
+.center-panel {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.phone-wrapper {
+  position: relative;
+  width: 324px;
+  user-select: none;
+}
+
+.phone-body {
+  background: linear-gradient(165deg, #16362a 0%, #0d2119 100%);
+  border-radius: 46px;
+  padding: 30px 20px 34px;
+  min-height: 590px;
+  position: relative;
+  pointer-events: none;
+  border: 6px solid #1f2e2b;
+  box-shadow:
+    0 28px 60px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.16);
+}
+
+.phone-body::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 84px;
+  height: 18px;
+  border-radius: 999px;
+  background-color: #07120e;
+}
+
+.app-title {
+  color: var(--lavender-title);
+  font-size: 1.75rem;
+  font-weight: 900;
+  margin-top: 14px;
+  margin-bottom: 20px;
+  letter-spacing: -0.02em;
+}
+
+.phone-label {
+  color: var(--text-secondary);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+}
+
+.next-alarm-card {
+  background: rgba(110, 247, 185, 0.12);
+  border: 1px solid rgba(110, 247, 185, 0.22);
+  border-radius: 20px;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.next-alarm-time {
+  color: #ffffff;
+  font-size: 1.85rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.pill-badge {
+  background: var(--mint);
+  color: var(--text-dark);
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 5px 14px;
+  border-radius: 999px;
+}
+
+.pill-badge.small {
+  font-size: 0.68rem;
+  padding: 4px 11px;
+}
+
+.pill-badge.muted {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.alarm-card {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.alarm-card.inactive {
+  background: rgba(0, 0, 0, 0.24);
+  border-color: rgba(255, 255, 255, 0.05);
+}
+
+.days-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+}
+
+.day {
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  font-size: 0.63rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.day.on {
+  background-color: var(--mint);
+  color: var(--text-dark);
+}
+
+.alarm-card.inactive .day {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.alarm-card.inactive .day.on {
+  background-color: rgba(110, 247, 185, 0.2);
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.card-time {
+  text-align: center;
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 900;
+}
+
+.alarm-card.inactive .card-time {
+  color: rgba(255, 255, 255, 0.28);
+}
+
+.card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.toggle {
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background-color: rgba(110, 247, 185, 0.28);
+  position: relative;
+}
+
+.toggle-knob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--mint);
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  box-shadow: 0 0 8px var(--mint-glow);
+}
+
+.toggle.off {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.toggle.off .toggle-knob {
+  right: auto;
+  left: 2px;
+  background-color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+}
+
+.alarm-popup-slot.hidden {
+  display: none;
+}
+
+/* ==========================================================================
+   PHONE RINGING ANIMATION & SOUND LINES
+   ========================================================================== */
+
+.sound-lines {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  filter: drop-shadow(0 0 10px var(--mint-glow));
+}
+
+.sound-lines path {
+  fill: none;
+  stroke: var(--mint);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+}
+
+.sound-lines.top-left {
+  top: -22px;
+  left: -28px;
+}
+
+.sound-lines.bottom-right {
+  bottom: -22px;
+  right: -28px;
+}
+
+.phone-wrapper.ringing {
+  animation: phone-shake 0.32s infinite;
+}
+
+.phone-wrapper.ringing .phone-body {
+  border-color: rgba(110, 247, 185, 0.55);
+  box-shadow:
+    0 28px 60px rgba(0, 0, 0, 0.55),
+    0 0 36px rgba(110, 247, 185, 0.22);
+}
+
+.phone-wrapper.ringing .sound-lines {
+  opacity: 1;
+  animation: lines-pulse 0.35s infinite alternate;
+}
+
+@keyframes phone-shake {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  20% { transform: translate(-3px, -2px) rotate(-1.8deg); }
+  40% { transform: translate(3px, 1px) rotate(1.8deg); }
+  60% { transform: translate(-3px, 2px) rotate(-1.4deg); }
+  80% { transform: translate(3px, -1px) rotate(1.4deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes lines-pulse {
+  from { transform: scale(0.92); }
+  to { transform: scale(1.08); }
+}
+
+/* ==========================================================================
+   RIGHT PANEL: BED, PERSON, DOOR, CLOCK & UTILITY BUTTONS
+   ========================================================================== */
+
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  position: relative;
+}
+
+.scene-stage {
+  position: relative;
+  width: 100%;
+  min-width: 360px;
+  height: 376px;
+  display: flex;
+  align-items: center;
+  padding-left: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 28px;
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+.bed-container {
+  position: relative;
+  width: 228px;
+  height: 326px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #dde4e1 0%, #c6d0cc 100%);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.38);
+}
+
+.bed-headboard {
+  height: 100px;
+  padding: 15px 14px 10px;
+  display: flex;
+  gap: 12px;
+}
+
+.pillow {
+  flex: 1;
+  background: linear-gradient(180deg, #ffffff 0%, #edf2f0 100%);
+  border-radius: 12px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.bed-sheet-fold {
+  position: relative;
+  z-index: 3;
+  height: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #e5eeea 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.bed-blanket {
+  position: relative;
+  z-index: 3;
+  height: 204px;
+  background: linear-gradient(160deg, var(--mint) 0%, #3fd694 100%);
+  border-bottom-left-radius: 22px;
+  border-bottom-right-radius: 22px;
+}
+
+/* ==========================================================================
+   PERSON ICON STATES
+   ========================================================================== */
+
+.person-icon {
+  position: absolute;
+  width: 74px;
+  height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.28));
+  transition: transform 0.65s cubic-bezier(0.34, 1.2, 0.64, 1), opacity 0.45s ease;
+}
+
+.person-head {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #214e3d 0%, #102920 100%);
+  margin-bottom: 5px;
+}
+
+.person-body {
+  width: 70px;
+  height: 38px;
+  border-top-left-radius: 34px;
+  border-top-right-radius: 34px;
+  background: linear-gradient(145deg, #214e3d 0%, #102920 100%);
+}
+
+.person-icon.state-in-bed {
+  top: 26px;
+  left: 22px;
+  transform: translate(0, 0);
+  opacity: 1;
+}
+
+.person-icon.state-beside-bed {
+  top: 26px;
+  left: 22px;
+  z-index: 5;
+  transform: translate(232px, 114px);
+  opacity: 1;
+}
+
+.person-icon.state-exiting {
+  top: 26px;
+  left: 22px;
+  z-index: 5;
+  transform: translate(430px, 114px);
+  opacity: 0;
+  transition: transform 1.1s ease-in, opacity 0.8s ease-in 0.3s;
+}
+
+/* ==========================================================================
+   EXIT DOOR VISUAL
+   ========================================================================== */
+
+.exit-door {
+  position: absolute;
+  right: 0;
+  top: 126px;
+  width: 34px;
+  height: 122px;
+  pointer-events: none;
+}
+
+.door-frame {
+  width: 100%;
+  height: 100%;
+  border: 3px solid rgba(110, 247, 185, 0.55);
+  border-right: none;
+  border-top-left-radius: 12px;
+  border-bottom-left-radius: 12px;
+  background: linear-gradient(90deg, rgba(110, 247, 185, 0.12), rgba(110, 247, 185, 0.03));
+  position: relative;
+}
+
+.door-knob {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--mint);
+  box-shadow: 0 0 8px var(--mint-glow);
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* ==========================================================================
+   DIGITAL CLOCK & UTILITY BUTTONS
+   ========================================================================== */
+
+.clock-block {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 22px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  box-shadow: var(--glass-shadow);
+}
+
+.clock-display {
+  font-family: "Orbitron", monospace;
+  font-weight: 900;
+  display: flex;
+  align-items: baseline;
+  letter-spacing: 0.04em;
+}
+
+.clock-hm {
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+}
+
+.clock-sec {
+  color: var(--mint);
+  font-size: 2.9rem;
+  line-height: 1;
+  margin-left: 5px;
+  text-shadow: 0 0 22px var(--mint-glow);
+}
+
+.speed-indicator {
+  background: rgba(110, 247, 185, 0.14);
+  border: 1px solid rgba(110, 247, 185, 0.35);
+  color: var(--mint);
+  font-size: 0.78rem;
+  font-weight: 900;
+  padding: 6px 14px;
+  border-radius: 999px;
+  letter-spacing: 0.08em;
+}
+
+.utility-buttons {
+  width: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.utility-btn {
+  flex: 1;
+  padding: 14px 24px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--mint) 0%, #4de3a2 100%);
+  color: var(--text-dark);
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(110, 247, 185, 0.24);
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.14s ease,
+    box-shadow 0.2s ease;
+}
+
+.utility-btn:hover {
+  background: linear-gradient(135deg, var(--mint-hover) 0%, var(--mint) 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(110, 247, 185, 0.36);
+}
+
+.utility-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.utility-btn.paused-state {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(110, 247, 185, 0.45);
+  color: var(--mint);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   RESPONSIVE ADJUSTMENTS
+   ========================================================================== */
+
+@media (max-width: 1080px) {
+  .simulator-layout {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 32px;
+  }
+
+  .left-panel,
+  .right-panel {
+    width: 100%;
+    max-width: 420px;
+    align-items: center;
+  }
+}

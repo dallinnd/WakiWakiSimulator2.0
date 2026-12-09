@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Waki Waki Simulator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="simulator-layout">
+
+    <!-- LEFT COLUMN: INSTRUCTIONS & CONTROLS -->
+    <section class="left-panel">
+      <div class="instructions-block">
+        <h2 class="section-label">HOW TO TURN OFF ALARM</h2>
+        <ol class="instruction-list">
+          <li>Get out of bed</li>
+          <li>Turn off alarm</li>
+          <li>Stay out of bed</li>
+        </ol>
+      </div>
+
+      <div class="controls-block">
+        <h2 class="section-label">CONTROLS</h2>
+        <div class="controls-stack">
+          <button id="btn-out-of-bed" class="control-btn" type="button">get out of bed</button>
+          <button id="btn-turn-off" class="control-btn" type="button">turn off alarm</button>
+          <button id="btn-back-in-bed" class="control-btn" type="button">get back into bed</button>
+          <button id="btn-get-ready" class="control-btn" type="button">get ready for the day</button>
+        </div>
+      </div>
+
+      <div id="status-banner" class="status-banner hidden" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- CENTER COLUMN: PHONE APP MOCKUP -->
+    <section class="center-panel">
+      <div id="phone-wrapper" class="phone-wrapper">
+        <svg class="sound-lines top-left" viewBox="0 0 60 60" aria-hidden="true">
+          <path d="M 12 46 Q 16 18 46 12" />
+          <path d="M 26 50 Q 28 30 50 26" />
+        </svg>
+
+        <div id="phone-body" class="phone-body">
+          <header class="app-header">
+            <h1 class="app-title">Waki Waki</h1>
+          </header>
+
+          <div class="next-alarm-section">
+            <p class="phone-label">YOUR NEXT ALARM</p>
+            <div class="next-alarm-card">
+              <span class="next-alarm-time">7:00 AM</span>
+              <span class="pill-badge">change</span>
+            </div>
+          </div>
+
+          <div class="schedule-section">
+            <p class="phone-label">WEEKLY ALARM SCHEDULE</p>
+            <div class="schedule-grid">
+              <div class="alarm-card active">
+                <div class="days-row">
+                  <span class="day on">m</span>
+                  <span class="day">tu</span>
+                  <span class="day on">w</span>
+                  <span class="day">th</span>
+                  <span class="day on">f</span>
+                  <span class="day">sa</span>
+                  <span class="day">su</span>
+                </div>
+                <div class="card-time">7:00 AM</div>
+                <div class="card-footer">
+                  <div class="toggle on"><span class="toggle-knob"></span></div>
+                  <span class="pill-badge small">edit</span>
+                </div>
+              </div>
+
+              <div class="alarm-card active">
+                <div class="days-row">
+                  <span class="day">m</span>
+                  <span class="day on">tu</span>
+                  <span class="day">w</span>
+                  <span class="day on">th</span>
+                  <span class="day">f</span>
+                  <span class="day">sa</span>
+                  <span class="day">su</span>
+                </div>
+                <div class="card-time">7:30 AM</div>
+                <div class="card-footer">
+                  <div class="toggle on"><span class="toggle-knob"></span></div>
+                  <span class="pill-badge small">edit</span>
+                </div>
+              </div>
+
+              <div class="alarm-card active">
+                <div class="days-row">
+                  <span class="day">m</span>
+                  <span class="day">tu</span>
+                  <span class="day">w</span>
+                  <span class="day">th</span>
+                  <span class="day">f</span>
+                  <span class="day on">sa</span>
+                  <span class="day on">su</span>
+                </div>
+                <div class="card-time">9:00 AM</div>
+                <div class="card-footer">
+                  <div class="toggle on"><span class="toggle-knob"></span></div>
+                  <span class="pill-badge small">edit</span>
+                </div>
+              </div>
+
+              <div class="alarm-card inactive">
+                <div class="days-row">
+                  <span class="day on">m</span>
+                  <span class="day">tu</span>
+                  <span class="day on">w</span>
+                  <span class="day">th</span>
+                  <span class="day on">f</span>
+                  <span class="day">sa</span>
+                  <span class="day">su</span>
+                </div>
+                <div class="card-time">8:00 AM</div>
+                <div class="card-footer">
+                  <div class="toggle off"><span class="toggle-knob"></span></div>
+                  <span class="pill-badge small muted">edit</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="alarm-popup-slot" class="alarm-popup-slot hidden"></div>
+        </div>
+
+        <svg class="sound-lines bottom-right" viewBox="0 0 60 60" aria-hidden="true">
+          <path d="M 14 48 Q 42 44 48 14" />
+          <path d="M 10 34 Q 30 32 34 10" />
+        </svg>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: BED, PERSON, CLOCK & SIM CONTROLS -->
+    <section class="right-panel">
+      <div class="scene-stage">
+        <div id="bed-container" class="bed-container">
+          <div class="bed-headboard">
+            <div class="pillow left-pillow"></div>
+            <div class="pillow right-pillow"></div>
+          </div>
+
+          <div id="person-icon" class="person-icon state-in-bed" aria-label="User status">
+            <div class="person-head"></div>
+            <div class="person-body"></div>
+          </div>
+
+          <div class="bed-sheet-fold"></div>
+          <div class="bed-blanket"></div>
+        </div>
+
+        <div class="exit-door" aria-hidden="true">
+          <div class="door-frame">
+            <div class="door-knob"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="clock-block">
+        <div class="clock-display" aria-label="Simulation clock">
+          <span id="clock-hm" class="clock-hm">6:59:</span><span id="clock-sec" class="clock-sec">55</span>
+        </div>
+        <span id="speed-indicator" class="speed-indicator">1x</span>
+      </div>
+
+      <div class="utility-buttons">
+        <button id="btn-reset" class="utility-btn" type="button">reset</button>
+        <button id="btn-pause" class="utility-btn" type="button">pause</button>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
